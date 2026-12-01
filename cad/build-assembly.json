@@ -1,0 +1,4 @@
+[{"command": "component.insert_design", "params": {"path": "/home/clintonium-119/src/github/clintonium-119/cyd-gb/cad/dmg-plates.sc", "name": "Plates"}},
+ {"command": "file.insert_step", "params": {"path": "/home/clintonium-119/src/github/clintonium-119/cyd-gb/reference/CAD/Assembly 1.step", "name": "Onshape", "flatten": true, "matrix": [-1, 0, 0, -63.63, 0, 0, -1, -15.52, 0, -1, 0, 112.2]}},
+ {"command": "browser.visibility", "params": {"visible": false, "items": ["Plate 1", "DMG-01_Front (2)"]}},
+ {"command": "solid.move", "params": {"name": "QwiicShift", "bodies": ["Board:1__Board", "1X04_1MM_RA:J3__Körper2", "1X04_1MM_RA:J3__Körper2_1"], "translate": [9.51, 1.2, 1.5]}}]
