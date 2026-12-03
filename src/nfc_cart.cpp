@@ -380,6 +380,14 @@ enum nfc_detect_e nfc_detect(uint8_t uid[7], uint8_t* uid_len) {
     return NFC_DETECT_ONE;
 }
 
+bool nfc_field_off() {
+    // The same command nfc_detect() opens with, without the second half.
+    uint8_t field[3] = { PN532_CMD_RF_CONFIGURATION, 0x01, 0x00 };
+    uint8_t ack[4];
+    return pn532_command(field, sizeof(field), ack, sizeof(ack),
+                         NFC_READY_TIMEOUT_MS) >= 0;
+}
+
 int nfc_transceive(void* ctx, const uint8_t* tx, size_t tx_len,
                    uint8_t* rx, size_t rx_cap, size_t* rx_len) {
     (void)ctx;

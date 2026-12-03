@@ -155,19 +155,47 @@
 #define NFC_DETECT_TIMEOUT_MS 1000
 #define NFC_READY_TIMEOUT_MS   100
 
+// How many times boot reads the tag before the outcome stands. A cartridge in
+// its slot is near the edge of the reader's range and answers on some
+// attempts and not others (bench, 2026-12-02), so one miss proves nothing.
+// The cost is on an empty slot: every read there is a full detect that finds
+// nothing, each up to NFC_DETECT_TIMEOUT_MS, before the games list or the
+// "no cartridge" screen. A bench build may pass -DNFC_BOOT_READS=N; two was
+// the value until 2026-12-03 and is the least main.cpp does.
+#ifndef NFC_BOOT_READS
+#define NFC_BOOT_READS 6
+#endif
+
 // Receiver gain: the PN532's CIU_RFCfg register, bits 6-4 (datasheet
-// Table 245). 0x49 is 33 dB; the default 0x59 is 38 dB. A double-sided cart
-// built to the stack in docs/ASSEMBLY.md ("Making the cartridges") held a
-// few mm off-centre at 1-2 mm read both tags at 38 dB and only the facing
-// one at 33 dB, on either side (bench, 2026-10-01, one chip, transmit power
-// at full). 23 dB, the next step down, read nothing at all.
+// Table 245). 0x59 is 38 dB, the chip's own default; 0x49 is 33 dB, 0x69 is
+// 43 dB and 0x79 is 48 dB.
 //
-// Two limits this does not fix. The spacer between the discs is required:
-// without it the rear tag still answered at 33 dB (cardboard worked as well
-// as a magnet, so it is distance, not magnetism). And a cart flat on the
-// reader (0 mm) detunes both coils and reads nothing or both tags, so the
-// shell must hold the cart about 1 mm or more off the antenna.
-#define PN532_RF_CFG 0x49
+// 38 dB is for the cartridge in its slot, which holds the facing tag some
+// 12 mm from the antenna. With 33 dB and two boot reads that cart usually
+// failed to read; with 38 dB and NFC_BOOT_READS it reads from either side and
+// its rear tag does not answer (bench, 2026-12-03, one unit, a cart with PLA
+// spacers and no steel between its tags). The two changes went in together
+// and were not measured apart.
+//
+// 33 dB was the value from 2026-10-01 until then, chosen with a double-sided
+// cart built to the stack in docs/ASSEMBLY.md ("Making the cartridges") and
+// held a few mm off-centre at 1-2 mm: there 38 dB read both tags and 33 dB
+// only the facing one, on either side (one chip, transmit power at full).
+// 23 dB, the next step down, read nothing at all. A design that puts the tag
+// that close again should expect to need the lower value.
+//
+// Two limits gain does not fix, both found at 1-2 mm. The spacer between the
+// discs is required: without it the rear tag still answered at 33 dB
+// (cardboard worked as well as a magnet, so it is distance, not magnetism).
+// And a cart flat on the reader (0 mm) detunes both coils and reads nothing
+// or both tags, so the shell must hold the cart about 1 mm or more off the
+// antenna.
+//
+// A bench build may pass another value, -DPN532_RF_CFG=0x49 for one, to
+// measure read range. platformio.ini never sets it.
+#ifndef PN532_RF_CFG
+#define PN532_RF_CFG 0x59
+#endif
 
 // ─── NFC tag password ───────────────────────────────────────────────────────
 // THIS PASSWORD IS NOT A SECRET, and nothing about the cartridge scheme

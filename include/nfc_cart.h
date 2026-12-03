@@ -40,6 +40,13 @@ enum nfc_detect_e {
 // nothing is copied. Either pointer may be NULL.
 enum nfc_detect_e nfc_detect(uint8_t uid[7], uint8_t* uid_len);
 
+// Switch the RF field off (RFConfiguration item 1). The PN532 otherwise
+// leaves its transmitter running after nfc_detect() for as long as it has
+// power. The selected tag loses power with the field, so nothing may
+// transceive after this until the next nfc_detect(), which raises the field
+// again itself. False when the chip does not acknowledge.
+bool nfc_field_off();
+
 // The ntag_xcv_fn: InDataExchange with the selected target. Returns
 // NTAG_XCV_OK when the PN532 reports status 0x00, NTAG_XCV_NAK when it
 // reports 0x01 (a timeout, which is how a Type 2 NAK or a silent tag

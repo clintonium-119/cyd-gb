@@ -49,6 +49,12 @@ Everything here is reversible. Nothing below is, once the shell is on.
 
 ## Making the cartridges
 
+**Since 2026-12-03 the firmware's default receiver gain is 38 dB**, set for the cartridge in the DMG
+slot, where the facing tag is about 12 mm from the antenna. There a cartridge with PLA spacers and no
+steel between its tags read only the facing tag, from either side (bench, one unit). The stack and the
+notes below were measured at 33 dB with the cartridge 1-2 mm from the reader and have not been repeated
+at 38 dB.
+
 A cartridge is double-sided: one tag per face, and the reader must see only the face pointing at it.
 This stack read only the facing tag, from either side (bench, 2026-10-01, one chip, with the
 reader's receiver gain at 33 dB — `PN532_RF_CFG` in `include/hw_config.h`):

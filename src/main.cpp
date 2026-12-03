@@ -607,6 +607,15 @@ static void load_and_run(const char* name) {
         Serial.printf("[BOOT] heal -> %d\n", provision_heal());
     }
 
+#if !defined(DEV_ROM_PATH) && !defined(DEV_WRITER)
+    // The PN532 leaves its transmitter running after a detect, which would
+    // be the whole session (bench, 2026-12-02: the battery drained faster
+    // than expected). Every tag command of this boot is behind us here and
+    // the bus is still uncontended, as for the heal above. Never a halt: a
+    // reader that does not acknowledge costs battery, not the game.
+    Serial.printf("[BOOT] RF field off -> %d\n", (int)nfc_field_off());
+#endif
+
     // After the ROM is in flash, never before: the push task makes core 0 a
     // second consumer of the instruction cache, and a flash write stalls both
     // cores' fetch. Started once; a later game reuses the same task.
@@ -757,8 +766,9 @@ void setup() {
                   settings.volume, settings.game_x, settings.game_y);
 
 #if !defined(DEV_ROM_PATH) && !defined(DEV_WRITER)
-    // Exactly one retry, and only now that there is a screen to report the
-    // outcome on. One, not a loop: a tag that does not read twice is a halt.
+    // The retries, and only now that there is a screen to report the outcome
+    // on. The reader gets exactly one; the tag gets up to NFC_BOOT_READS in
+    // all, and a tag that reads on none of them is a halt.
     if (!reader_ok) {
         reader_ok = nfc_init();
     }
@@ -775,6 +785,17 @@ void setup() {
         in.tag = BOOT_TAG_NONE;
     } else if (in.tag != BOOT_TAG_OK) {
         read_tag(&in);
+        // Past the second read only a miss is read again. Two targets is
+        // an answer, not a miss, so it stands. hw_config.h has the count and
+        // what it costs on an empty slot.
+        int reads = 2;
+        while (reads < NFC_BOOT_READS && in.tag != BOOT_TAG_OK
+               && in.tag != BOOT_TAG_MULTI) {
+            read_tag(&in);
+            reads++;
+        }
+        Serial.printf("[BOOT] tag state %d after %d reads\n",
+                      (int)in.tag, reads);
     }
 #endif
 
