@@ -380,6 +380,82 @@ static void test_a_rescans_on_the_tag_page_and_nowhere_else(void)
     TEST_ASSERT_EQUAL_HEX16(0, sample(COMBO_EVENT_NONE, COMBO_BTN_A, 500));
 }
 
+/* ─── the tag page's gain ─────────────────────────────────────────────────── */
+
+/* What a gain step reports: store it, look again at the new setting, redraw. */
+#define GAIN_MOVED \
+    ((uint16_t)(DIAG_EV_SWITCH | DIAG_EV_NFC_SCAN | DIAG_EV_REDRAW))
+
+static void test_left_and_right_step_the_gain_on_the_tag_page_and_rescan(void)
+{
+    diag_set_nfc_gain(&d, 1);
+    goto_page(DIAG_PAGE_NFC);
+    sample(COMBO_EVENT_NONE, 0, 100);
+
+    TEST_ASSERT_EQUAL_HEX16(GAIN_MOVED,
+        sample(COMBO_EVENT_NONE, COMBO_BTN_RIGHT, 105));
+    TEST_ASSERT_EQUAL_UINT8(2, diag_nfc_gain(&d));
+    sample(COMBO_EVENT_NONE, 0, 200);
+    TEST_ASSERT_EQUAL_HEX16(GAIN_MOVED,
+        sample(COMBO_EVENT_NONE, COMBO_BTN_LEFT, 205));
+    TEST_ASSERT_EQUAL_UINT8(1, diag_nfc_gain(&d));
+
+    /* Up and Down have nothing to move here. */
+    sample(COMBO_EVENT_NONE, 0, 300);
+    TEST_ASSERT_EQUAL_HEX16(0, sample(COMBO_EVENT_NONE, COMBO_BTN_UP, 305));
+    sample(COMBO_EVENT_NONE, 0, 400);
+    TEST_ASSERT_EQUAL_HEX16(0, sample(COMBO_EVENT_NONE, COMBO_BTN_DOWN, 405));
+    TEST_ASSERT_EQUAL_UINT8(1, diag_nfc_gain(&d));
+}
+
+/* Clamped, not wrapped: 48 dB must not be one press away from 33. And a press
+ * against an end reports nothing, so it neither writes the store nor scans. */
+static void test_the_gain_stops_at_both_ends_and_says_nothing_there(void)
+{
+    uint32_t t = 100;
+    uint8_t i;
+
+    diag_set_nfc_gain(&d, 0);
+    goto_page(DIAG_PAGE_NFC);
+    sample(COMBO_EVENT_NONE, 0, t);
+    TEST_ASSERT_EQUAL_HEX16(0, sample(COMBO_EVENT_NONE, COMBO_BTN_LEFT, t + 5));
+    TEST_ASSERT_EQUAL_UINT8(0, diag_nfc_gain(&d));
+
+    for (i = 1; i <= DIAG_NFC_GAIN_MAX; i++) {
+        t += 100;
+        sample(COMBO_EVENT_NONE, 0, t);
+        TEST_ASSERT_EQUAL_HEX16(GAIN_MOVED,
+            sample(COMBO_EVENT_NONE, COMBO_BTN_RIGHT, t + 5));
+        TEST_ASSERT_EQUAL_UINT8(i, diag_nfc_gain(&d));
+    }
+    t += 100;
+    sample(COMBO_EVENT_NONE, 0, t);
+    TEST_ASSERT_EQUAL_HEX16(0, sample(COMBO_EVENT_NONE, COMBO_BTN_RIGHT, t + 5));
+    TEST_ASSERT_EQUAL_UINT8(DIAG_NFC_GAIN_MAX, diag_nfc_gain(&d));
+}
+
+static void test_the_gain_belongs_to_the_tag_page_and_a_stored_one_is_clamped(void)
+{
+    /* A stored step that is not a step is repaired, not shown. */
+    diag_set_nfc_gain(&d, 200);
+    TEST_ASSERT_EQUAL_UINT8(DIAG_NFC_GAIN_MAX, diag_nfc_gain(&d));
+    diag_set_nfc_gain(&d, 1);
+
+    /* Right on the System page is that page's own row and leaves this alone. */
+    goto_page(DIAG_PAGE_SYSTEM);
+    sample(COMBO_EVENT_NONE, 0, 100);
+    TEST_ASSERT_EQUAL_HEX16(0,
+        sample(COMBO_EVENT_NONE, COMBO_BTN_RIGHT, 105) & DIAG_EV_NFC_SCAN);
+    TEST_ASSERT_EQUAL_UINT8(1, diag_nfc_gain(&d));
+
+    /* The four steps are the reader's top four gains. */
+    TEST_ASSERT_EQUAL_UINT(33, DIAG_NFC_GAIN_DB(0));
+    TEST_ASSERT_EQUAL_UINT(48, DIAG_NFC_GAIN_DB(DIAG_NFC_GAIN_MAX));
+
+    diag_set_nfc_gain(NULL, 1);
+    TEST_ASSERT_EQUAL_UINT8(0, diag_nfc_gain(NULL));
+}
+
 /* ─── the tag page's tools ────────────────────────────────────────────────── */
 
 #define SEL_A ((uint8_t)(COMBO_BTN_SELECT | COMBO_BTN_A))
@@ -2079,6 +2155,9 @@ int main(void)
     RUN_TEST(test_a_held_a_fires_once);
     RUN_TEST(test_arriving_at_the_tag_page_asks_for_one_scan_either_way);
     RUN_TEST(test_a_rescans_on_the_tag_page_and_nowhere_else);
+    RUN_TEST(test_left_and_right_step_the_gain_on_the_tag_page_and_rescan);
+    RUN_TEST(test_the_gain_stops_at_both_ends_and_says_nothing_there);
+    RUN_TEST(test_the_gain_belongs_to_the_tag_page_and_a_stored_one_is_clamped);
     RUN_TEST(test_b_held_one_second_blanks_once);
     RUN_TEST(test_select_a_held_one_second_makes_menu_once);
     RUN_TEST(test_select_b_held_one_second_asks_for_the_picker_once);

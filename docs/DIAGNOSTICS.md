@@ -24,6 +24,12 @@ Work down the list. Write the result in the blank; a blank you cannot fill is th
 5. **NFC tag, empty** — take the cartridge away and press **A**. State should read `no tag` within about a
    second: `____`.
 
+   **Reader gain** — only if this unit reads its cartridge unreliably. The Reader row ends in the gain,
+   `< 38 dB >`. **Left** and **Right** step it through 33, 38, 43 and 48 dB; each step is stored on this
+   unit straight away and the page scans again, so put the cartridge in its slot first and stop at the
+   lowest setting where State reads `one tag` every time. `two tags` means the gain is too high for
+   this cartridge. Note the setting you left it on: `____`.
+
    **Tag tools** — only on the NFC tag page, and only if a cartridge needs fixing. Each one writes the
    cartridge on the reader, so hold it on the back of the shell first. Hold the buttons until the bar along
    the bottom fills (about a second). Letting go early cancels and writes nothing.

@@ -191,11 +191,21 @@
 // or both tags, so the shell must hold the cart about 1 mm or more off the
 // antenna.
 //
-// A bench build may pass another value, -DPN532_RF_CFG=0x49 for one, to
-// measure read range. platformio.ini never sets it.
+// This is the gain a unit starts with. Each unit can then be moved off it from
+// the diagnostics tag page, and that step is stored in NVS (settings.h), so
+// one unit that reads badly does not need its own build. A bench build may
+// still pass another starting value, -DPN532_RF_CFG=0x49 for one;
+// platformio.ini never sets it.
 #ifndef PN532_RF_CFG
 #define PN532_RF_CFG 0x59
 #endif
+
+// The four gains a unit can be set to, as steps 0..3: 33, 38, 43 and 48 dB.
+// The register is 0x09 with 4 + step in bits 6-4, which is why the starting
+// value above has to be one of 0x49, 0x59, 0x69 or 0x79 (nfc_cart.cpp checks).
+#define NFC_GAIN_STEP_MAX 3
+#define NFC_GAIN_STEP_DEFAULT ((((PN532_RF_CFG) >> 4) & 0x07) - 4)
+#define NFC_GAIN_RF_CFG(step) (0x09 | ((4 + (step)) << 4))
 
 // ─── NFC tag password ───────────────────────────────────────────────────────
 // THIS PASSWORD IS NOT A SECRET, and nothing about the cartridge scheme

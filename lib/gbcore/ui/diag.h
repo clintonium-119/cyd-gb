@@ -145,6 +145,12 @@ enum diag_nfc_outcome_e {
  * looking at. */
 #define DIAG_FRAMESKIP_MAX 3
 
+/* The receiver gain of whatever reads the tags, as a step the tag page moves
+ * with Left and Right: 0..DIAG_NFC_GAIN_MAX is 33, 38, 43 and 48 dB. The page
+ * only counts; the binding turns the step into a setting and stores it. */
+#define DIAG_NFC_GAIN_MAX 3
+#define DIAG_NFC_GAIN_DB(step) (33u + 5u * (unsigned)(step))
+
 /* How long "Saved" stays up after the nudge is committed. */
 #define DIAG_TOAST_MS 800
 
@@ -353,8 +359,8 @@ enum diag_trim_pat_e {
  * because the fixture a reading was taken on cannot be shown on a screen the
  * fixture fills. */
 #define DIAG_EV_TRIM_FIXTURE 0x100
-/* A System-page switch flipped — the games-list mode or the boot logo: the
- * binding stores both. */
+/* A stored value moved — the System page's games-list mode or boot logo, or
+ * the tag page's gain step: the binding stores all three. */
 #define DIAG_EV_SWITCH      0x200
 /* A tag-page tool's hold completed: the binding carries the tool out. WILD
  * and GAME ask for a game list first. */
@@ -451,6 +457,7 @@ typedef struct diag_s {
     uint8_t frameskip;
     bool list_mode;       /* the games-list fallback mode, a stored flag  */
     bool boot_logo;       /* the DMG boot logo before a game, stored      */
+    uint8_t nfc_gain;     /* tag page gain step, 0..DIAG_NFC_GAIN_MAX     */
     uint8_t sys_row;      /* enum diag_sys_row_e, the System page cursor  */
     bool setup_restarted; /* Restart setup fired; shown until power-off   */
     uint32_t toast_until_ms;
@@ -559,6 +566,8 @@ int diag_init(diag_t* d, int16_t panel_w, int16_t panel_h,
  * tool's hold on their press edge with exactly that combo down. Every call
  * while it runs reports DIAG_EV_HOLD; after PICKER_HOLD_MS it reports the
  * tool's event once. Any change to the word, or a page change, cancels it.
+ * Left and Right there step the gain (clamped) and report DIAG_EV_SWITCH and
+ * DIAG_EV_NFC_SCAN together; Up and Down do nothing.
  *
  * On the System page Up/Down move the row cursor (clamped) and Left/Right
  * change the selected row: frameskip down/up, a switch off/on
@@ -594,6 +603,13 @@ void diag_set_list_mode(diag_t* d, bool on);
  * here. Left/Right on its System row set it and report DIAG_EV_SWITCH. */
 void diag_set_boot_logo(diag_t* d, bool on);
 bool diag_boot_logo(const diag_t* d);
+
+/* The gain step starts at 0 at diag_init(); the binding seeds the stored one
+ * here, clamped into 0..DIAG_NFC_GAIN_MAX. Left/Right on the tag page move it
+ * and report DIAG_EV_SWITCH with DIAG_EV_NFC_SCAN, so the page looks again at
+ * the new setting. */
+void diag_set_nfc_gain(diag_t* d, uint8_t step);
+uint8_t diag_nfc_gain(const diag_t* d);
 
 /* The System page's selected row, enum diag_sys_row_e. */
 uint8_t diag_sys_row(const diag_t* d);

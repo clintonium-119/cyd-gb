@@ -35,6 +35,7 @@ void settings_defaults(settings_t* s) {
     s->volume = SETTINGS_VOL_MED;
     s->list_mode = false;
     s->boot_logo = true;
+    s->nfc_gain = NFC_GAIN_STEP_DEFAULT;
     s->game_x = GAME_X;
     s->game_y = GAME_Y;
     // The batch-typical null, not the panel's power-on porch. An
@@ -59,6 +60,12 @@ bool settings_load(settings_t* s) {
         s->frameskip = prefs.getUChar("fskip", s->frameskip);
         s->list_mode = prefs.getBool("glist", s->list_mode);
         s->boot_logo = prefs.getBool("blogo", s->boot_logo);
+        // A unit stored before this key existed keeps the build's own gain,
+        // and so does one whose stored step is not a step.
+        uint8_t gain = prefs.getUChar("ngain", s->nfc_gain);
+        if (gain <= NFC_GAIN_STEP_MAX) {
+            s->nfc_gain = gain;
+        }
         s->brightness = prefs.getUChar("bright", s->brightness);
         // "vol3", not "vol": the old key held a High/Med/Low/Off index that
         // counted down towards louder, and read with the new encoding it
@@ -127,6 +134,12 @@ void settings_save(const settings_t* s) {
     prefs.putUChar("fskip", s->frameskip);
     prefs.putBool("glist", s->list_mode);
     prefs.putBool("blogo", s->boot_logo);
+    // Only once a builder has moved it: a unit that never touched its gain
+    // keeps following the build's own, which is what lets a later firmware
+    // change that default, or a bench build pass another one.
+    if (s->nfc_gain != NFC_GAIN_STEP_DEFAULT || prefs.isKey("ngain")) {
+        prefs.putUChar("ngain", s->nfc_gain);
+    }
     prefs.putUChar("bright", s->brightness);
     prefs.putUChar("vol3", s->volume);
     prefs.putShort("gx", s->game_x);

@@ -37,6 +37,11 @@ struct settings_t {
     // Whether a game starts through the DMG boot ROM and its logo, switched
     // from the diagnostics System page. On by default.
     bool boot_logo;
+    // The reader's receiver gain as a step, 0..NFC_GAIN_STEP_MAX (hw_config.h),
+    // moved from the diagnostics tag page. Per unit because read range is: it
+    // depends on how this unit's reader, plates and cartridge slot went
+    // together. The default is the build's own PN532_RF_CFG.
+    uint8_t nfc_gain;
 };
 
 // volume is Off, Low, Med or High, so a bigger number is louder. Off means

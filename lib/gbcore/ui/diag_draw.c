@@ -335,7 +335,7 @@ static void page_sd(const ui_canvas_t* cv, const diag_layout_t* g,
 #define HEX_ROWS 4
 
 static void page_nfc(const ui_canvas_t* cv, const diag_layout_t* g,
-                     const diag_data_t* data)
+                     const diag_t* d, const diag_data_t* data)
 {
     char buf[64];
     uint8_t row;
@@ -343,9 +343,11 @@ static void page_nfc(const ui_canvas_t* cv, const diag_layout_t* g,
     uint8_t i;
 
     if (data->nfc_fw != 0) {
-        snprintf(buf, sizeof(buf), "fw %u.%u",
+        /* The brackets are the hint: Left and Right move the gain. */
+        snprintf(buf, sizeof(buf), "fw %u.%u  < %u dB >",
                  (unsigned)((data->nfc_fw >> 16) & 0xFFu),
-                 (unsigned)((data->nfc_fw >> 8) & 0xFFu));
+                 (unsigned)((data->nfc_fw >> 8) & 0xFFu),
+                 DIAG_NFC_GAIN_DB(diag_nfc_gain(d)));
         kv_row(cv, g, 0, "Reader", buf, UI_COL_OK);
     } else {
         kv_row(cv, g, 0, "Reader", "not answering", UI_COL_WARN);
@@ -798,7 +800,7 @@ void diag_draw(const diag_t* d, const diag_data_t* data,
         page_sd(cv, g, data);
         break;
     case DIAG_PAGE_NFC:
-        page_nfc(cv, g, data);
+        page_nfc(cv, g, d, data);
         break;
     case DIAG_PAGE_AUDIO:
         page_audio(cv, g, d);

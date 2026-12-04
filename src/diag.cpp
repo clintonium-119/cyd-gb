@@ -585,6 +585,7 @@ void diag_run(settings_t* s, bool nfc_ok, bool sd_ok)
     diag_trim_set_dir(&d, s->trim_dir);
     diag_set_list_mode(&d, s->list_mode);
     diag_set_boot_logo(&d, s->boot_logo);
+    diag_set_nfc_gain(&d, s->nfc_gain);
 #ifdef DEV_DIAG_NFC
     d.page = DIAG_PAGE_NFC;   // bench only: see main.cpp
 #endif
@@ -695,6 +696,14 @@ void diag_run(settings_t* s, bool nfc_ok, bool sd_ok)
 
             s->list_mode = diag_list_mode(&d);
             s->boot_logo = diag_boot_logo(&d);
+            // The tag page's gain step: to the reader now, so the scan this
+            // same event asks for is made at it, and to the store below.
+            if (s->nfc_gain != diag_nfc_gain(&d)) {
+                s->nfc_gain = diag_nfc_gain(&d);
+                Serial.printf("[DIAG] reader gain %u dB -> %d\n",
+                              DIAG_NFC_GAIN_DB(s->nfc_gain),
+                              (int)nfc_set_gain(s->nfc_gain));
+            }
             // Off forgets the remembered game, so switching the mode back on
             // later opens the list rather than a stale pick.
             if (list_was && !s->list_mode) {

@@ -241,6 +241,29 @@ static int pn532_command(const uint8_t* body, size_t body_len, uint8_t* out,
 
 // ---- public surface -------------------------------------------------------
 
+static_assert(((PN532_RF_CFG) & 0x8F) == 0x09
+              && NFC_GAIN_STEP_DEFAULT >= 0
+              && NFC_GAIN_STEP_DEFAULT <= NFC_GAIN_STEP_MAX,
+              "PN532_RF_CFG must be 0x49, 0x59, 0x69 or 0x79");
+
+// The unit's gain step: hw_config.h's until nfc_set_gain() says otherwise.
+static uint8_t gain_step = NFC_GAIN_STEP_DEFAULT;
+
+// RFConfiguration analog settings for 106 kbps type A (§7.3.1, Table 19): the
+// manual's defaults, but with the receiver gain at the unit's step. Transmit
+// power stays at full: a tag flat on the reader detunes both coils and stops
+// answering below about 3/4 power.
+static bool send_analog() {
+    const uint8_t analog[13] = {
+        PN532_CMD_RF_CONFIGURATION, 0x0A,
+        (uint8_t)NFC_GAIN_RF_CFG(gain_step),
+        0xF4, 0x3F, 0x11, 0x4D, 0x85, 0x61, 0x6F, 0x26, 0x62, 0x87,
+    };
+    uint8_t resp[8];
+    return pn532_command(analog, sizeof(analog), resp, sizeof(resp),
+                         NFC_READY_TIMEOUT_MS) >= 0;
+}
+
 bool nfc_init() {
     i2c_bus_init();
     fw_version = 0;
@@ -293,21 +316,18 @@ bool nfc_init() {
         return false;
     }
 
-    // RFConfiguration analog settings for 106 kbps type A (§7.3.1, Table 19):
-    // the manual's defaults, but with the receiver gain from hw_config.h.
-    // Transmit power stays at full: a tag flat on the reader detunes both
-    // coils and stops answering below about 3/4 power.
-    static const uint8_t analog[13] = {
-        PN532_CMD_RF_CONFIGURATION, 0x0A,
-        PN532_RF_CFG, 0xF4, 0x3F, 0x11, 0x4D, 0x85, 0x61, 0x6F, 0x26, 0x62, 0x87,
-    };
-    if (pn532_command(analog, sizeof(analog), resp, sizeof(resp),
-                      NFC_READY_TIMEOUT_MS) < 0) {
+    if (!send_analog()) {
         Serial.println("[nfc] RFConfiguration analog failed");
         return false;
     }
 
     return true;
+}
+
+bool nfc_set_gain(uint8_t step) {
+    gain_step = (step > NFC_GAIN_STEP_MAX) ? NFC_GAIN_STEP_MAX : step;
+    // fw_version is only non-zero once nfc_init() has heard from the chip.
+    return (fw_version == 0) ? true : send_analog();
 }
 
 enum nfc_detect_e nfc_detect(uint8_t uid[7], uint8_t* uid_len) {

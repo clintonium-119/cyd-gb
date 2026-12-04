@@ -125,6 +125,7 @@ int diag_init(diag_t* d, int16_t panel_w, int16_t panel_h,
     d->frameskip = combo_step_u8(frameskip, 0, 0, DIAG_FRAMESKIP_MAX, 1);
     d->list_mode = false;
     d->boot_logo = true;
+    d->nfc_gain = 0;
     d->sys_row = DIAG_SYS_FRAMESKIP;
     d->setup_restarted = false;
     d->toast_until_ms = 0;
@@ -251,6 +252,25 @@ static uint16_t switch_set(bool* sw, bool on)
     }
     *sw = on;
     return DIAG_EV_SWITCH | DIAG_EV_REDRAW;
+}
+
+/* The tag page: Left/Right step the gain, clamped at both ends. A change is
+ * stored the way a System switch is and looks again at once, because the only
+ * reason to move it is to see what is found at the new setting. */
+static uint16_t gain_step(diag_t* d, uint8_t dir_bits)
+{
+    uint8_t before = d->nfc_gain;
+
+    if (dir_bits != COMBO_BTN_LEFT && dir_bits != COMBO_BTN_RIGHT) {
+        return 0;
+    }
+    d->nfc_gain = combo_step_u8(d->nfc_gain,
+                                (dir_bits == COMBO_BTN_RIGHT) ? +1 : -1, 0,
+                                DIAG_NFC_GAIN_MAX, 1);
+    return (uint16_t)((d->nfc_gain != before)
+                          ? (DIAG_EV_SWITCH | DIAG_EV_NFC_SCAN
+                             | DIAG_EV_REDRAW)
+                          : 0);
 }
 
 /* The System page: Up/Down move the row cursor, clamped at both ends, and
@@ -887,9 +907,12 @@ uint16_t diag_input(diag_t* d, uint8_t combo_event, uint8_t joypad,
         case DIAG_PAGE_SYSTEM:
             ev |= system_step(d, dir_bits);
             break;
+        case DIAG_PAGE_NFC:
+            ev |= gain_step(d, dir_bits);
+            break;
         default:
-            /* Buttons, SD and tag are readouts: the D-pad has nothing
-             * to move on them. */
+            /* Buttons and SD are readouts: the D-pad has nothing to move
+             * on them. */
             break;
         }
     }
@@ -1059,6 +1082,18 @@ void diag_set_boot_logo(diag_t* d, bool on)
 bool diag_boot_logo(const diag_t* d)
 {
     return (d != NULL) ? d->boot_logo : false;
+}
+
+void diag_set_nfc_gain(diag_t* d, uint8_t step)
+{
+    if (d != NULL) {
+        d->nfc_gain = combo_step_u8(step, 0, 0, DIAG_NFC_GAIN_MAX, 1);
+    }
+}
+
+uint8_t diag_nfc_gain(const diag_t* d)
+{
+    return (d != NULL) ? d->nfc_gain : 0;
 }
 
 uint8_t diag_sys_row(const diag_t* d)

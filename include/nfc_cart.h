@@ -27,6 +27,12 @@
 // the chip does not answer; the caller treats that as "reader missing".
 bool nfc_init();
 
+// Receiver gain as a step, 0..NFC_GAIN_STEP_MAX for 33, 38, 43 and 48 dB
+// (hw_config.h); a step out of range is clamped. Before nfc_init() it only
+// records the step for nfc_init() to send; after, it sends the new setting at
+// once. False when the chip does not acknowledge it.
+bool nfc_set_gain(uint8_t step);
+
 enum nfc_detect_e {
     NFC_DETECT_NONE,   // no tag in the field
     NFC_DETECT_ONE,    // exactly one tag, selected and ready for transceive

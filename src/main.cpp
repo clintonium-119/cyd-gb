@@ -692,9 +692,11 @@ void setup() {
     if (diag) {
         Serial.println("[BOOT] diagnostics");
         // The reader comes up for the inspector's sake; no tag is read here.
-        bool nfc_ok = nfc_init();
+        // Settings first: the unit's own reader gain is one of them.
         settings_defaults(&settings);
         settings_load(&settings);
+        nfc_set_gain(settings.nfc_gain);
+        bool nfc_ok = nfc_init();
         display_init();
         display_set_backlight(settings.brightness);
         display_set_trim(settings.trim_fpa, settings.trim_ratio);
@@ -715,6 +717,14 @@ void setup() {
 #error "DEV_ROM_PATH and DEV_WRITER are separate bench builds"
 #endif
 
+    // Settings before the reader, not after: the unit's own receiver gain is
+    // one of them, and the first tag read has to be made at it. This is an
+    // NVS read and nothing else, so the panel is still dark and the card
+    // still idle when the tag is read.
+    settings_defaults(&settings);
+    bool stored = settings_load(&settings);
+    nfc_set_gain(settings.nfc_gain);
+
 #if !defined(DEV_ROM_PATH) && !defined(DEV_WRITER)
     bool reader_ok = nfc_init();
     if (!reader_ok) {
@@ -723,8 +733,6 @@ void setup() {
     read_tag(&in);
 #endif
 
-    settings_defaults(&settings);
-    bool stored = settings_load(&settings);
     settings_wizard_load(&in.flags);
     in.pending_set = settings_pending_load(&in.pending);
     in.list_mode = settings.list_mode;
@@ -760,10 +768,12 @@ void setup() {
     emu_set_volume(settings.volume);
     // No palette here: it is the cartridge's, and load_and_run() reports it
     // once the ROM that decides it has been mapped.
-    Serial.printf("[INIT] Settings (%s): fs=%d bl=%d vol=%d gx=%d gy=%d\n",
+    Serial.printf("[INIT] Settings (%s): fs=%d bl=%d vol=%d gx=%d gy=%d "
+                  "gain=%d\n",
                   stored ? "NVS" : "defaults",
                   settings.frameskip, settings.brightness,
-                  settings.volume, settings.game_x, settings.game_y);
+                  settings.volume, settings.game_x, settings.game_y,
+                  settings.nfc_gain);
 
 #if !defined(DEV_ROM_PATH) && !defined(DEV_WRITER)
     // The retries, and only now that there is a screen to report the outcome
